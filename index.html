@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Torre dos Pugs</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #faedd4;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	<!-- Entra no index.html da versão de navegador: carregando com a cara do jogo. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#b0e23a">
+<style>
+html, body, #canvas { background: #b0e23a !important; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#status { background: repeating-linear-gradient(90deg, #a8dc34 0 12vw, #fdf55f 12vw 24vw) !important; }
+#status::before { content: ""; width: min(34vh, 34vw); aspect-ratio: 1; margin-bottom: 5vh; border-radius: 22%; border: 6px solid #26a9e0; background: url("index.icon.png") center / cover; }
+#status-splash { display: none !important; }
+#status-progress { position: static !important; width: min(60vw, 340px) !important; height: 18px; appearance: none; border: 4px solid #26a9e0; border-radius: 14px; overflow: hidden; background: #fffbe0; }
+#status-progress::-webkit-progress-bar { background: #fffbe0; }
+#status-progress::-webkit-progress-value { background: #f2640c; }
+#status-progress::-moz-progress-bar { background: #f2640c; }
+</style>
+<script>
+// O Pugs mora no mesmo site (arturcarletto.github.io) e o Godot guarda sempre em "/userfs": sem um nome só daqui, um jogo gravaria por cima da creche do outro.
+{ const abre = IDBFactory.prototype.open; IDBFactory.prototype.open = function (nome, ...r) { return abre.call(this, nome === "/userfs" ? "/userfs_torre_dos_pugs" : nome, ...r); }; }
+addEventListener("contextmenu", e => e.preventDefault());
+// No Android o primeiro toque põe em tela cheia, em pé. No iPhone isso só vale pelo ícone na tela de início.
+addEventListener("touchend", () => { if (document.fullscreenElement || !matchMedia("(pointer: coarse)").matches || !document.documentElement.requestFullscreen) return;
+	document.documentElement.requestFullscreen({ navigationUI: "hide" }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("portrait")).catch(() => {}); }, { passive: true });
+</script>
+<script>
+// A música na versão de link. O jogo travaria para abrir cada camada e elas começariam fora de tempo;
+// aqui o próprio navegador abre os arquivos sem travar e solta todas as camadas no mesmo instante. Quem chama: cenas/sons.gd.
+window.PugsMusica = (() => {
+	const FOLGA = 0.5, TAXA = 32000, m = {}; let ctx, geral, quer = "";
+	const liga = () => { if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); geral = ctx.createGain(); geral.connect(ctx.destination); } if (!document.hidden && ctx.state !== "running") ctx.resume().catch(() => {}); };
+	for (const e of ["pointerdown", "pointerup", "touchend", "keydown"]) addEventListener(e, liga, { passive: true, capture: true });
+	document.addEventListener("visibilitychange", () => { if (!ctx) return; document.hidden ? ctx.suspend().catch(() => {}) : liga(); });
+	const abre = async (nome) => {
+		const r = await fetch(nome + ".mp3"); if (!r.ok) throw new Error(nome);
+		const b = await r.arrayBuffer(), O = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+		return new Promise((sim, nao) => { const p = new O(2, 1, TAXA).decodeAudioData(b, sim, nao); if (p && p.catch) p.catch(nao); });
+	};
+	const prepara = (q) => { const a = m[q]; if (a.sons || a.abrindo || performance.now() < a.espera) return; a.abrindo = true;
+		Promise.all(a.nomes.map(abre)).then((s) => { a.sons = s; a.abrindo = false; }, () => { a.abrindo = false; a.espera = performance.now() + 15000; }); };
+	const tira = (a) => { for (const f of a.fontes) { try { f.stop(); } catch (e) {} f.disconnect(); } for (const g of a.ganhos) g.disconnect(); a.fontes = []; a.ganhos = []; };
+	return {
+		// chamado todo quadro com a música da vez: devolve se já está soando
+		toca(q, camadas, duracao, inicio) {
+			const a = m[q] ??= { nomes: camadas.split(",").map((c) => "mus_" + q + "_" + c), fontes: [], ganhos: [], espera: 0, dura: duracao };
+			quer = q; if (a.fontes.length) return true;
+			if (!a.sons) { prepara(q); return false; }
+			if (!ctx || ctx.state !== "running") return false;
+			const quando = ctx.currentTime + 0.06; a.zero = quando - inicio;
+			for (const s of a.sons) { const f = ctx.createBufferSource(), g = ctx.createGain(); f.buffer = s; f.loop = true; f.loopStart = FOLGA; f.loopEnd = FOLGA + duracao; g.gain.value = 0; f.connect(g); g.connect(geral); f.start(quando, FOLGA + inicio); a.fontes.push(f); a.ganhos.push(g); }
+			for (const k in m) if (k !== q && !m[k].fontes.length && Object.values(m).filter((o) => o.sons).length > 2) m[k].sons = null; // celular tem pouca memória
+			return true;
+		},
+		adianta(q, camadas, duracao) { m[q] ??= { nomes: camadas.split(",").map((c) => "mus_" + q + "_" + c), fontes: [], ganhos: [], espera: 0, dura: duracao }; prepara(q); },
+		volume(q, v) { const a = m[q]; if (!a || !a.ganhos.length) return; v.split(",").forEach((x, i) => a.ganhos[i] && a.ganhos[i].gain.setTargetAtTime(+x, ctx.currentTime, 0.03)); },
+		para(q) { if (m[q]) tira(m[q]); if (quer === q) quer = ""; },
+		posicao(q) { const a = m[q]; return a && a.fontes.length ? (((ctx.currentTime - a.zero) % a.dura) + a.dura) % a.dura : -1; },
+	};
+})();
+// No aplicativo um limitador segura o pico quando muita coisa toca junta. Aqui o jogo liga direto na saída: entra um no meio.
+(() => {
+	const liga = AudioNode.prototype.connect, meio = new WeakMap();
+	AudioNode.prototype.connect = function (d, ...r) {
+		if (!(d instanceof AudioDestinationNode) || (window.OfflineAudioContext && this.context instanceof OfflineAudioContext)) return liga.call(this, d, ...r);
+		let c = meio.get(this.context);
+		if (!c) { c = this.context.createDynamicsCompressor(); c.threshold.value = -8; c.knee.value = 6; c.ratio.value = 14; c.attack.value = 0.002; c.release.value = 0.12; const g = this.context.createGain(); g.gain.value = 0.85; liga.call(c, g); liga.call(g, d); meio.set(this.context, c); }
+		liga.call(this, c); return d;
+	};
+})();
+</script>
+</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--false fullsize--true use-filter--true" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":38075536,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
