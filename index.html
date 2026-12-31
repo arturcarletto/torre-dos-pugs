@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Torre dos Pugs</title>
+		<title>Pug: Idle Tycoon</title>
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -97,15 +97,23 @@ body {
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pug Tycoon">
 <meta name="theme-color" content="#5cc9ff">
 <style>
 html, body, #canvas { background: #5cc9ff !important; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#status { background: #5cc9ff url("abertura.jpg") center bottom / cover no-repeat !important; justify-content: flex-end !important; }
+/* a cena inteira embaixo, com céu e rua lisos completando, e o nome no céu; deitado ou no computador, o nome e a barra vão para o lado */
+#status { background: url("abertura.jpg") center bottom 9vh / auto min(76vh, 154vw) no-repeat, linear-gradient(#46586d, #46586d) center bottom / 100% 9.2vh no-repeat, #5eccfd !important; justify-content: flex-end !important; }
+#status::before { content: ""; position: absolute; left: 50%; top: calc(3vh + env(safe-area-inset-top)); transform: translateX(-50%); width: min(74vw, 30vh); aspect-ratio: 780 / 517; background: url("nome.png") center / contain no-repeat; }
 #status-splash { display: none !important; }
-#status-progress { position: static !important; box-sizing: border-box; width: min(72vw, 320px) !important; height: 26px; margin: 0 auto 5vh !important; appearance: none; border: 5px solid #123a56; border-radius: 13px; overflow: hidden; background: #123a56; }
+#status-progress { position: static !important; box-sizing: border-box; width: min(72vw, 320px) !important; height: 26px; margin: 0 auto calc(4.5vh - 13px) !important; appearance: none; border: 5px solid #123a56; border-radius: 13px; overflow: hidden; background: #123a56; }
 #status-progress::-webkit-progress-bar { background: #123a56; }
 #status-progress::-webkit-progress-value { background: #ffc22e; border-radius: 8px; }
 #status-progress::-moz-progress-bar { background: #ffc22e; border-radius: 8px; }
+@media (min-aspect-ratio: 6/5) {
+#status { background: url("abertura.jpg") center bottom / cover no-repeat !important; }
+#status::before { left: 3vw; top: 10vh; transform: none; width: 24vw; }
+#status-progress { position: absolute !important; left: 3vw; top: calc(14vh + 16vw); bottom: auto !important; width: 24vw !important; margin: 0 !important; }
+}
 </style>
 <script>
 // O Pugs mora no mesmo site (arturcarletto.github.io) e o Godot guarda sempre em "/userfs": sem um nome só daqui, um jogo gravaria por cima da creche do outro.
@@ -178,7 +186,7 @@ window.PugsMusica = (() => {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40813432,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40841400,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
