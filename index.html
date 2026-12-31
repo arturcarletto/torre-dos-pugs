@@ -124,6 +124,30 @@ addEventListener("touchend", () => { if (document.fullscreenElement || !matchMed
 	document.documentElement.requestFullscreen({ navigationUI: "hide" }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("portrait")).catch(() => {}); }, { passive: true });
 </script>
 <script>
+// O cofre do jogo na página (ver cenas/cofre.gd): uma cópia do progresso, uma janela só mandando, e a volta sozinha se o jogo cair.
+{ const COPIA = "torre_dos_pugs_copia", DONA = "torre_dos_pugs_janela", QUEBROU = "torre_dos_pugs_quebrou", eu = Date.now().toString(36) + Math.random().toString(36).slice(2);
+	const tenta = (f, senao) => { try { return f(); } catch (e) { return senao; } }; // sem permissão para guardar (aba anônima), o jogo segue só com a gravação do motor
+	const minha = () => tenta(() => (localStorage.getItem(DONA) || eu) === eu, true);
+	tenta(() => localStorage.setItem(DONA, eu)); // a última janela aberta é a que vale
+	window.PugCofre = {
+		minha: () => minha() ? "sim" : "nao",
+		guarda: t => { tenta(() => localStorage.setItem(COPIA, t)); },
+		le: () => tenta(() => localStorage.getItem(COPIA), "") || "",
+		quebrou: () => tenta(() => { const q = sessionStorage.getItem(QUEBROU) || ""; sessionStorage.removeItem(QUEBROU); return q; }, ""),
+	};
+	// Janela velha não grava. Quando a pessoa volta a ela, abre de novo com o jogo de agora e passa a ser a que vale.
+	const confere = () => { if (!document.hidden && !minha()) location.reload(); };
+	addEventListener("visibilitychange", confere); addEventListener("pageshow", confere); addEventListener("pointerdown", confere, true);
+	// O jogo caiu: em vez de ficar congelado, abre de novo de onde estava. No máximo uma vez por minuto, para nunca ficar abrindo sem parar.
+	const caiu = e => { const x = e.error || e.reason; if (!(x instanceof WebAssembly.RuntimeError)) return;
+		if (Date.now() - Number(tenta(() => sessionStorage.getItem(QUEBROU + "_em"), 0)) < 60000) return;
+		if (tenta(() => { sessionStorage.setItem(QUEBROU + "_em", Date.now()); sessionStorage.setItem(QUEBROU, x.message); return true; }, false)) location.reload(); };
+	addEventListener("error", caiu); addEventListener("unhandledrejection", caiu);
+	// Pede ao navegador para não jogar o progresso fora quando faltar espaço. O Firefox abriria uma pergunta: lá não.
+	if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
+}
+</script>
+<script>
 // A música na versão de link. O jogo travaria para abrir cada camada e elas começariam fora de tempo;
 // aqui o próprio navegador abre os arquivos sem travar e solta todas as camadas no mesmo instante. Quem chama: cenas/sons.gd.
 window.PugsMusica = (() => {
@@ -186,7 +210,7 @@ window.PugsMusica = (() => {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40841400,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40843788,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
